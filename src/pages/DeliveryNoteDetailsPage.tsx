@@ -8,6 +8,14 @@ import { exportElementToA4Pdf } from '../utils/pdfExport';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
+const formatBales = (qty: number | string, perBale?: number | string | null): string => {
+  const per = Number(perBale);
+  const q = Number(qty);
+  if (!per || per <= 0 || !isFinite(q)) return '-';
+  const bales = Math.round((q / per) * 100) / 100;
+  return `${bales} ${bales === 1 ? 'bale' : 'bales'}`;
+};
+
 interface JournalEntry {
   journal_entry_id: number;
   entry_number: string;
@@ -409,6 +417,7 @@ const SalesOrderDetailsPage: React.FC = () => {
                   <tr>
                     <th className="item-col">Item</th>
                     <th className="qty-col">Qty</th>
+                    <th className="bale-col">Bales</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -416,6 +425,7 @@ const SalesOrderDetailsPage: React.FC = () => {
                     <tr key={item.id}>
                       <td className="item-col">{item.product?.product_name || 'N/A'}</td>
                       <td className="qty-col">{item.quantity}</td>
+                      <td className="bale-col">{formatBales(item.quantity, item.outer_qty)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -684,27 +694,28 @@ const SalesOrderDetailsPage: React.FC = () => {
           padding-bottom: 15px;
           margin-bottom: 15px;
         }
-        .company-name { font-size: 14px; font-weight: bold; color: #1f2937; margin-bottom: 4px; }
-        .company-address, .company-tax { color: #6b7280; margin-bottom: 2px; font-size: 10px; }
-        .invoice-title { font-size: 20px; font-weight: bold; color: #1f2937; margin-bottom: 8px; }
-        .invoice-meta p { font-size: 10px; color: #374151; margin-bottom: 2px; }
-        .section-title { font-size: 10px; font-weight: bold; color: #374151; margin-bottom: 4px; text-transform: uppercase; }
-        .customer-name { font-weight: bold; color: #1f2937; margin-bottom: 2px; font-size: 11px; }
-        .customer-tax { color: #6b7280; font-size: 10px; }
+        .company-name { font-size: 16px; font-weight: bold; color: #1f2937; margin-bottom: 4px; }
+        .company-address, .company-tax { color: #6b7280; margin-bottom: 2px; font-size: 13px; }
+        .invoice-title { font-size: 24px; font-weight: bold; color: #1f2937; margin-bottom: 8px; }
+        .invoice-meta p { font-size: 13px; color: #374151; margin-bottom: 2px; }
+        .section-title { font-size: 13px; font-weight: bold; color: #374151; margin-bottom: 4px; text-transform: uppercase; }
+        .customer-name { font-weight: bold; color: #1f2937; margin-bottom: 2px; font-size: 14px; }
+        .customer-tax { color: #6b7280; font-size: 13px; }
         .invoice-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
         .invoice-table th {
           background: #f9fafb;
           border: 1px solid #e5e7eb;
-          padding: 6px;
+          padding: 8px;
           text-align: left;
           font-weight: bold;
           color: #374151;
-          font-size: 10px;
+          font-size: 13px;
           text-transform: uppercase;
         }
-        .invoice-table td { border: 1px solid #e5e7eb; padding: 6px; color: #374151; font-size: 10px; }
-        .item-col { width: 80%; }
-        .qty-col { width: 20%; text-align: right !important; }
+        .invoice-table td { border: 1px solid #e5e7eb; padding: 8px; color: #374151; font-size: 13px; }
+        .item-col { width: 65%; }
+        .qty-col { width: 15%; text-align: right !important; }
+        .bale-col { width: 20%; text-align: right !important; }
         .invoice-footer { margin-top: 40px; }
         .recipient-details {
           border: 1px solid #e5e7eb;
@@ -712,17 +723,17 @@ const SalesOrderDetailsPage: React.FC = () => {
           padding: 8px 12px;
           background-color: #f9fafb;
         }
-        .recipient-details label { font-size: 9px; }
+        .recipient-details label { font-size: 12px; }
         .recipient-form .border-b-2 { border-bottom: 2px solid #d1d5db; }
         .section-subtitle {
-          font-size: 10px;
+          font-size: 13px;
           font-weight: 600;
           color: #000;
           margin-bottom: 4px;
           text-transform: uppercase;
           letter-spacing: 0.5px;
         }
-        .footer-message { text-align: center; color: #6b7280; font-size: 10px; margin-top: 16px; }
+        .footer-message { text-align: center; color: #6b7280; font-size: 13px; margin-top: 16px; }
         @media print {
           body { background: #fff !important; }
           .a4-invoice-print { box-shadow: none !important; margin: 0 !important; }
