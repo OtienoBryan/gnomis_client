@@ -373,7 +373,7 @@ const ExecutiveDashboardPage = () => {
     { to: '/unconfirmed-payments', label: 'Unconfirmed Payments', icon: <ClockIcon className="h-4 w-4" />, bgColor: 'bg-yellow-50', iconColor: 'text-yellow-600' },
     { to: '/dashboard/route-compliance', label: 'Sales Rep Compliance', icon: <MapPinIcon className="h-4 w-4" />, bgColor: 'bg-green-50', iconColor: 'text-green-600' },
     { to: '/sales-reps', label: 'Sales Reps', icon: <UsersIcon className="h-4 w-4" />, bgColor: 'bg-purple-50', iconColor: 'text-purple-600' },
-    { to: '/dashboard/leave-report', label: 'Employees Leave Report', icon: <FileTextIcon className="h-4 w-4" />, bgColor: 'bg-purple-50', iconColor: 'text-purple-600' },
+    { to: '/dashboard/leave-balances?tab=report', label: 'Employees Leave Report', icon: <FileTextIcon className="h-4 w-4" />, bgColor: 'bg-purple-50', iconColor: 'text-purple-600' },
     { to: '/instant-chat', label: 'Chat Room', icon: <ZapIcon className="h-4 w-4" />, bgColor: 'bg-red-50', iconColor: 'text-red-600' },
     { to: '/notices', label: 'Notices', icon: <FileTextIcon className="h-4 w-4" />, bgColor: 'bg-yellow-50', iconColor: 'text-yellow-600' },
     { to: '/dashboard/expiring-contracts', label: 'Expiring Contracts', icon: <AlertTriangleIcon className="h-4 w-4" />, bgColor: 'bg-yellow-50', iconColor: 'text-yellow-600' },

@@ -229,7 +229,7 @@ const HrDashboardPage: React.FC = () => {
     { to: '/document-list', label: 'Documents', icon: <FileTextIcon className="h-4 w-4" />, tone: 'green' },
     { to: '/dashboard/expiring-contracts', label: 'Expiring Contracts', icon: <AlertTriangleIcon className="h-4 w-4" />, tone: 'amber' },
     { to: '/dashboard/employee-leaves', label: 'Employee Leaves', icon: <CalendarIcon className="h-4 w-4" />, tone: 'purple' },
-    { to: '/dashboard/leave-report', label: 'Leave Report', icon: <FileTextIcon className="h-4 w-4" />, tone: 'blue' },
+    { to: '/dashboard/leave-balances', label: 'Leave Balances', icon: <CalendarIcon className="h-4 w-4" />, tone: 'cyan' },
     { to: '/attendance-history', label: 'Attendance History', icon: <ClockIcon className="h-4 w-4" />, tone: 'green' },
     { to: '/employee-working-days', label: 'Working Days', icon: <CalendarIcon className="h-4 w-4" />, tone: 'amber' },
     { to: '/public-holidays', label: 'Public Holidays', icon: <CalendarIcon className="h-4 w-4" />, tone: 'orange' },

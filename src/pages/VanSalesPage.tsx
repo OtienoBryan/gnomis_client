@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { Link } from 'react-router-dom';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { loadLogo, drawLogo } from '../utils/pdfLogo';
 
 interface VanSale {
   id: number;
@@ -155,6 +159,40 @@ const VanSalesPage: React.FC = () => {
     return Array.from(map, ([method, total]) => ({ method, total })).sort((a, b) => b.total - a.total);
   }, [rows]);
 
+  const exportPdf = async () => {
+    const logo = await loadLogo();
+    const doc = new jsPDF({ orientation: 'landscape' });
+    const titleX = drawLogo(doc, logo);
+    doc.setFontSize(14);
+    doc.text('Van Sales', titleX, 17);
+    doc.setFontSize(9);
+    const period = startDate || endDate ? `${startDate || '...'} to ${endDate || '...'}` : 'All time';
+    const van = vanOptions.find(v => String(v.id) === vanFilter)?.name || 'All vans';
+    const staff = staffOptions.find(v => String(v.id) === staffFilter)?.name || 'All staff';
+    doc.text(`Period: ${period}   Van: ${van}   Staff: ${staff}   Payment: ${methodFilter || 'All'}`, 14, 30);
+    doc.text(`Total sales: ${money(totalAmount)}   Sales: ${rows.length}   Items sold: ${qty(totalQuantity)}`, 14, 35);
+    autoTable(doc, {
+      startY: 40,
+      head: [['Sale', 'Date', 'Van', 'Staff', 'Payment', 'Reference', 'Items', 'Total']],
+      body: rows.map(s => [
+        `#${s.id}`,
+        new Date(s.created_at).toLocaleString(),
+        s.store_name || `Store ${s.store_id}`,
+        s.staff_name || `User ${s.staff_id}`,
+        s.payment_method,
+        s.payment_reference || '-',
+        qty(s.total_quantity),
+        money(s.total_amount),
+      ]),
+      foot: [['', '', '', '', '', 'Total', qty(totalQuantity), money(totalAmount)]],
+      styles: { fontSize: 8 },
+      headStyles: { fillColor: [220, 38, 38] },
+      footStyles: { fillColor: [243, 244, 246], textColor: 20 },
+      columnStyles: { 6: { halign: 'right' }, 7: { halign: 'right' } },
+    });
+    doc.save(`van-sales-${toIso(new Date())}.pdf`);
+  };
+
   const th = 'px-4 py-2.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap';
   const detailsOpen = detailsLoading || !!selected || !!detailsError;
 
@@ -184,14 +222,30 @@ const VanSalesPage: React.FC = () => {
             <h1 className="text-lg font-bold text-gray-900">Van Sales</h1>
             <p className="text-xs text-gray-500 mt-0.5">Sales made from the sales vans. Click a sale to see what was sold.</p>
           </div>
-          <button
-            type="button"
-            onClick={fetchSales}
-            disabled={loading}
-            className="px-3 py-1.5 border border-gray-200 rounded-lg shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-          >
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/van-sales/products"
+              className="px-3 py-1.5 rounded-lg shadow-sm text-xs font-medium text-white bg-red-600 hover:bg-red-700"
+            >
+              Product sales
+            </Link>
+            <button
+              type="button"
+              onClick={exportPdf}
+              disabled={loading || rows.length === 0}
+              className="px-3 py-1.5 border border-gray-200 rounded-lg shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+            >
+              Export PDF
+            </button>
+            <button
+              type="button"
+              onClick={fetchSales}
+              disabled={loading}
+              className="px-3 py-1.5 border border-gray-200 rounded-lg shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+            >
+              {loading ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
         </div>
 
         {error && <div className="mb-4 bg-red-50 border border-red-200 rounded-xl p-3 text-red-700 text-xs">{error}</div>}

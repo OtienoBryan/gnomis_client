@@ -32,19 +32,6 @@ const StoreInventoryPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (allInventory.length > 0 && stores.length > 0) {
-      console.log('stores:', stores);
-      console.log('allInventory:', allInventory);
-      allInventory.forEach(item => {
-        const found = stores.find(s => Number(s.id) === Number(item.store_id));
-        if (!found) {
-          console.log('No match for store_id:', item.store_id);
-        }
-      });
-    }
-  }, [stores, allInventory]);
-
-  useEffect(() => {
     if (selectedDate) {
       fetchInventoryAsOf(selectedDate, selectedStore);
     } else {
@@ -78,50 +65,31 @@ const StoreInventoryPage: React.FC = () => {
   };
 
   const fetchData = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      
-      // Fetch inventory summary
-      const summaryResponse = await storeService.getInventorySummaryByStore();
-      if (summaryResponse.success) {
-        setInventorySummary(summaryResponse.data || []);
-      }
+      // All requests run in parallel (they used to run one after another). The table only needs
+      // stores + inventory, so the page is shown as soon as those two arrive; the rest fill in later.
+      const safe = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
+      const summaryP = safe(storeService.getInventorySummaryByStore());
+      const categoriesP = safe(categoriesService.getAll());
+      const productsP = safe(productsService.getAll());
+      const stockSummaryP = safe(storeService.getStockSummary());
+      const inTransitP = safe(storeService.getInTransitProducts());
+      const storesP = storeService.getAllStores();
+      const inventoryP = storeService.getAllStoresInventory();
 
-      // Fetch all stores
-      const storesResponse = await storeService.getAllStores();
-      if (storesResponse.success) {
-        setStores(storesResponse.data || []);
-      }
+      const [storesResponse, inventoryResponse] = await Promise.all([storesP, inventoryP]);
+      if (storesResponse.success) setStores(storesResponse.data || []);
+      if (inventoryResponse.success) setAllInventory(inventoryResponse.data || []);
+      setLoading(false);
 
-      // Fetch all inventory
-      const inventoryResponse = await storeService.getAllStoresInventory();
-      if (inventoryResponse.success) {
-        setAllInventory(inventoryResponse.data || []);
-      }
-
-      // Fetch all categories
-      const categoriesResponse = await categoriesService.getAll();
-      if (categoriesResponse.success) {
-        setCategories(categoriesResponse.data || []);
-      }
-
-      // Fetch all products
-      const productsResponse = await productsService.getAll();
-      if (productsResponse.success) {
-        setProducts(productsResponse.data || []);
-      }
-
-      // Fetch stock summary data
-      const stockSummaryResponse = await storeService.getStockSummary();
-      if (stockSummaryResponse.success) {
-        setStockSummaryData(stockSummaryResponse.data);
-      }
-
-      // Fetch in-transit products
-      const inTransitResponse = await storeService.getInTransitProducts();
-      if (inTransitResponse.success) {
-        setInTransitProducts(inTransitResponse.data || []);
-      }
+      const [summaryResponse, categoriesResponse, productsResponse, stockSummaryResponse, inTransitResponse] =
+        await Promise.all([summaryP, categoriesP, productsP, stockSummaryP, inTransitP]);
+      if (summaryResponse?.success) setInventorySummary(summaryResponse.data || []);
+      if (categoriesResponse?.success) setCategories(categoriesResponse.data || []);
+      if (productsResponse?.success) setProducts(productsResponse.data || []);
+      if (stockSummaryResponse?.success) setStockSummaryData(stockSummaryResponse.data);
+      if (inTransitResponse?.success) setInTransitProducts(inTransitResponse.data || []);
     } catch (err) {
       setError('Failed to fetch inventory data');
     } finally {

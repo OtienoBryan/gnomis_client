@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { inventoryTransactionsService, productsService } from '../services/financialService';
 import { storeService } from '../services/storeService';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { loadLogo, drawLogo } from '../utils/pdfLogo';
 
 interface InventoryTransaction {
   id: number;
@@ -41,6 +44,7 @@ const InventoryTransactionsPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [pageSize] = useState(50);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     fetchProducts();
@@ -77,6 +81,57 @@ const InventoryTransactionsPage: React.FC = () => {
       setTotalPages(1);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Exports every transaction matching the current filters, not just the page on screen
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      const params: any = { page: 1, limit: 100000, orderBy: 'id', orderDirection: 'DESC' };
+      if (selectedProduct) params.product_id = selectedProduct;
+      if (selectedStore) params.store_id = selectedStore;
+      const [response, logo] = await Promise.all([inventoryTransactionsService.getAll(params), loadLogo()]);
+      if (!response.success || !response.data) {
+        setError(response.error || 'Failed to export inventory transactions');
+        return;
+      }
+      const rows: InventoryTransaction[] = response.data;
+      const num = (n: number | null | undefined) => (n ? Number(n).toLocaleString() : '-');
+
+      const doc = new jsPDF({ orientation: 'landscape' });
+      const titleX = drawLogo(doc, logo);
+      doc.setFontSize(14);
+      doc.text('Inventory Transactions', titleX, 17);
+      doc.setFontSize(9);
+      const product = products.find(p => String(p.id) === selectedProduct);
+      const store = stores.find(st => String(st.id) === selectedStore);
+      doc.text(
+        `Product: ${product ? `${product.product_code} - ${product.product_name}` : 'All products'}   Store: ${store ? store.store_name : 'All stores'}   Transactions: ${rows.length}`,
+        14,
+        30
+      );
+      autoTable(doc, {
+        startY: 35,
+        head: [['Date Received', 'Product', 'Reference', 'Amount In', 'Amount Out', 'Balance', 'Store']],
+        body: rows.map(tx => [
+          tx.date_received ? new Date(tx.date_received).toLocaleString() : '-',
+          tx.product_name || '-',
+          tx.reference || '-',
+          num(tx.amount_in),
+          num(tx.amount_out),
+          Number(tx.balance || 0).toLocaleString(),
+          tx.store_name || '-',
+        ]),
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [220, 38, 38] },
+        columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+      });
+      doc.save(`inventory-transactions${product ? `-${product.product_code}` : ''}.pdf`);
+    } catch {
+      setError('Failed to export inventory transactions');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -133,6 +188,14 @@ const InventoryTransactionsPage: React.FC = () => {
               ))}
             </select>
           </div>
+          <button
+            type="button"
+            onClick={exportPdf}
+            disabled={exporting || loading || transactions.length === 0}
+            className="md:ml-auto px-3 py-1.5 border border-gray-300 rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+          >
+            {exporting ? 'Exporting...' : 'Export PDF'}
+          </button>
         </div>
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3">
           {loading ? (

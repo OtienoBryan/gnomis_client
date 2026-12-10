@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, User, AlertCircle, CheckCircle, Plus, X } from 'lucide-react';
+import { ArrowLeft, User, AlertCircle, CheckCircle, Plus, Minus, X } from 'lucide-react';
 import { api } from '../services/api';
 
 interface LedgerRow {
@@ -52,6 +52,7 @@ const PettyCashStaffDetailsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAllocate, setShowAllocate] = useState(false);
+  const [showDeduct, setShowDeduct] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
   // showSpinner=false refreshes in place after an allocation, without unmounting the page
@@ -127,16 +128,28 @@ const PettyCashStaffDetailsPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <button
-            onClick={() => {
-              setSuccess(null);
-              setShowAllocate(true);
-            }}
-            className="px-3 py-1.5 rounded-md text-xs font-medium bg-red-600 text-white hover:bg-red-700 self-start lg:self-center flex items-center gap-1.5"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Allocate Petty Cash
-          </button>
+          <div className="flex items-center gap-2 self-start lg:self-center">
+            <button
+              onClick={() => {
+                setSuccess(null);
+                setShowDeduct(true);
+              }}
+              className="px-3 py-1.5 rounded-md text-xs font-medium border border-red-600 text-red-600 hover:bg-red-50 flex items-center gap-1.5"
+            >
+              <Minus className="h-3.5 w-3.5" />
+              Add Deduction
+            </button>
+            <button
+              onClick={() => {
+                setSuccess(null);
+                setShowAllocate(true);
+              }}
+              className="px-3 py-1.5 rounded-md text-xs font-medium bg-red-600 text-white hover:bg-red-700 flex items-center gap-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Allocate Petty Cash
+            </button>
+          </div>
         </div>
       </div>
 
@@ -210,6 +223,18 @@ const PettyCashStaffDetailsPage: React.FC = () => {
           onClose={() => setShowAllocate(false)}
           onSuccess={message => {
             setShowAllocate(false);
+            setSuccess(message);
+            load(false);
+          }}
+        />
+      )}
+
+      {showDeduct && (
+        <DeductModal
+          rep={rep}
+          onClose={() => setShowDeduct(false)}
+          onSuccess={message => {
+            setShowDeduct(false);
             setSuccess(message);
             load(false);
           }}
@@ -392,6 +417,104 @@ const AllocateModal: React.FC<{
             }`}
           >
             {submitting ? 'Allocating...' : 'Allocate Petty Cash'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+// Deducts from the balance of the staff member whose page is open
+const DeductModal: React.FC<{
+  rep: Details['rep'];
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+}> = ({ rep, onClose, onSuccess }) => {
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reference, setReference] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const amountNum = Number(amount);
+  const canSubmit = amountNum > 0 && !!date && reference.trim() !== '' && !submitting;
+  const inputCls =
+    'w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-red-500 focus:border-transparent';
+  const labelCls = 'block text-xs font-medium text-gray-700 mb-1';
+  const newBalance = Number(rep.balance || 0) - (amountNum > 0 ? amountNum : 0);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await api.post('/financial/petty-cash/deductions', {
+        sales_rep_id: rep.id,
+        amount: amountNum,
+        deduction_date: date,
+        reference: reference.trim(),
+      });
+      onSuccess(`${formatKES(amountNum)} deducted from ${rep.name}. New balance: ${formatKES(res.data.data?.balance)}`);
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message || 'Failed to record deduction');
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm p-4">
+      <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
+        <div className="bg-gradient-to-r from-red-600 to-red-700 px-6 py-4 text-white flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold">Add Deduction</h2>
+            <p className="text-xs text-red-100">from {rep.name}</p>
+          </div>
+          <button type="button" onClick={onClose} disabled={submitting} className="p-1.5 rounded-full hover:bg-white hover:bg-opacity-20 transition-colors">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-md flex items-center gap-2 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4" /> {error}
+            </div>
+          )}
+          <div>
+            <label className={labelCls}>Amount (KES) *</label>
+            <input type="number" min="0" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" className={inputCls} disabled={submitting} autoFocus />
+          </div>
+          <div>
+            <label className={labelCls}>Reference *</label>
+            <input type="text" value={reference} onChange={e => setReference(e.target.value)} placeholder="e.g. receipt no. / reason" className={inputCls} disabled={submitting} />
+          </div>
+          <div>
+            <label className={labelCls}>Date *</label>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} disabled={submitting} />
+          </div>
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 flex items-center justify-between text-sm">
+            <div>
+              <p className="text-xs text-gray-500">Current balance</p>
+              <p className="font-semibold text-gray-900">{formatKES(rep.balance)}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-gray-500">New balance</p>
+              <p className="font-bold text-red-600">{formatKES(newBalance)}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-gray-50 border-t border-gray-200 px-6 py-3 flex justify-end gap-3">
+          <button type="button" onClick={onClose} disabled={submitting} className="px-5 py-2 rounded-md text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className={`px-5 py-2 rounded-md text-sm font-medium ${canSubmit ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-gray-300 text-gray-500 cursor-not-allowed'}`}
+          >
+            {submitting ? 'Saving...' : 'Add Deduction'}
           </button>
         </div>
       </form>

@@ -117,6 +117,7 @@ import StaffLocationPage from './pages/StaffLocationPage';
 import PaymentCollectionsPage from './pages/PaymentCollectionsPage';
 import StaffExpensesPage from './pages/StaffExpensesPage';
 import VanSalesPage from './pages/VanSalesPage';
+import ProductSalesPage from './pages/ProductSalesPage';
 import AddVehiclePage from './pages/AddVehiclePage';
 import NewRawMaterialRequestPage from './pages/NewRawMaterialRequestPage';
 import StoreManagementPage from './pages/StoreManagementPage';
@@ -144,7 +145,7 @@ import AttendanceHistoryPage from './pages/AttendanceHistoryPage';
 import EmployeeWarningsPage from './pages/EmployeeWarningsPage';
 import ExpiringContractsPage from './pages/ExpiringContractsPage';
 import EmployeeLeavesPage from './pages/EmployeeLeavesPage';
-import LeaveReportPage from './pages/LeaveReportPage';
+import LeaveBalancesPage from './pages/LeaveBalancesPage';
 import MaternalLeaveReportPage from './pages/MaternalLeaveReportPage';
 import SickLeaveReportPage from './pages/SickLeaveReportPage';
 import CompassionateLeaveReportPage from './pages/CompassionateLeaveReportPage';
@@ -354,7 +355,8 @@ const App = () => {
             <Route path="/dashboard/employee-warnings" element={<EmployeeWarningsPage />} />
             <Route path="/dashboard/expiring-contracts" element={<ExpiringContractsPage />} />
             <Route path="/dashboard/employee-leaves" element={<EmployeeLeavesPage />} />
-            <Route path="/dashboard/leave-report" element={<LeaveReportPage />} />
+            <Route path="/dashboard/leave-report" element={<Navigate to="/dashboard/leave-balances?tab=report" replace />} />
+            <Route path="/dashboard/leave-balances" element={<LeaveBalancesPage />} />
             <Route path="/dashboard/maternal-leave-report" element={<MaternalLeaveReportPage />} />
             <Route path="/dashboard/sick-leave-report" element={<SickLeaveReportPage />} />
             <Route path="/dashboard/compassionate-leave-report" element={<CompassionateLeaveReportPage />} />
@@ -921,6 +923,11 @@ const App = () => {
             <Route path="/van-sales" element={
               <RoleBasedRoute allowedRoles={['admin', 'manager', 'accountant', 'sales', 'executive', 'finance', 'stock']} fallbackPath="/sales-dashboard">
                 <VanSalesPage />
+              </RoleBasedRoute>
+            } />
+            <Route path="/van-sales/products" element={
+              <RoleBasedRoute allowedRoles={['admin', 'manager', 'accountant', 'sales', 'executive', 'finance', 'stock']} fallbackPath="/sales-dashboard">
+                <ProductSalesPage />
               </RoleBasedRoute>
             } />
             <Route path="/staff-expenses" element={

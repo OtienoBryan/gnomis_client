@@ -13,6 +13,7 @@ interface AttendanceRecord {
   date: string;
   checkin_time: string | null;
   checkout_time: string | null;
+  shift?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -33,6 +34,7 @@ const LUNCH_MINUTES = 30;
 // datetime-local value ("YYYY-MM-DDTHH:mm") -> "YYYY-MM-DD HH:mm:00"
 const toDbTime = (v: string) => (v ? `${v.replace('T', ' ').slice(0, 16)}:00` : null);
 // "YYYY-MM-DD HH:mm:ss" -> datetime-local value
+const shiftLabel = (v?: number | null) => (Number(v) === 1 ? 'Shift 1 (Morning)' : Number(v) === 2 ? 'Shift 2 (Night)' : '-');
 const toInputTime = (v: string | null) => (v ? v.replace(' ', 'T').slice(0, 16) : '');
 
 const AttendanceHistoryPage: React.FC = () => {
@@ -70,9 +72,12 @@ const AttendanceHistoryPage: React.FC = () => {
     staff_id: '',
     date: '',
     checkin_time: '',
-    checkout_time: ''
+    checkout_time: '',
+    shift: ''
   });
   const [addLoading, setAddLoading] = useState(false);
+  const [staffSearch, setStaffSearch] = useState('');
+  const [staffOpen, setStaffOpen] = useState(false);
   const navigate = useNavigate();
 
   // Fetch staff list for filter dropdown
@@ -224,7 +229,7 @@ const AttendanceHistoryPage: React.FC = () => {
   };
 
   const exportToCSV = () => {
-    const headers = ['Name', 'Department', 'Role', 'Date', 'Check-in', 'Check-out', 'Status', 'Time Spent', 'Lunch (min)', 'Working Hours'];
+    const headers = ['Name', 'Department', 'Role', 'Shift', 'Date', 'Check-in', 'Check-out', 'Status', 'Time Spent', 'Lunch (min)', 'Working Hours'];
     const csvContent = [
       headers.join(','),
       ...filteredAttendance.map(record => {
@@ -234,6 +239,7 @@ const AttendanceHistoryPage: React.FC = () => {
           record.name,
           record.department,
           record.role || '-',
+          shiftLabel(record.shift),
           record.date,
           record.checkin_time ? new Date(record.checkin_time).toLocaleTimeString() : '-',
           record.checkout_time ? new Date(record.checkout_time).toLocaleTimeString() : '-',
@@ -351,8 +357,11 @@ const AttendanceHistoryPage: React.FC = () => {
       staff_id: '',
       date: new Date().toISOString().slice(0, 10), // Today's date as default
       checkin_time: '',
-      checkout_time: ''
+      checkout_time: '',
+      shift: ''
     });
+    setStaffSearch('');
+    setStaffOpen(false);
     setShowAddModal(true);
   };
 
@@ -362,13 +371,18 @@ const AttendanceHistoryPage: React.FC = () => {
       staff_id: '',
       date: '',
       checkin_time: '',
-      checkout_time: ''
+      checkout_time: '',
+      shift: ''
     });
   };
+
+  const isProduction = (st?: Staff) => (st?.department || '').trim().toLowerCase() === 'production';
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!addFormData.staff_id || !addFormData.date) return;
+    const needsShift = isProduction(staffList.find(st => String(st.id) === addFormData.staff_id));
+    if (needsShift && !addFormData.shift) return;
 
     setAddLoading(true);
     try {
@@ -376,7 +390,8 @@ const AttendanceHistoryPage: React.FC = () => {
         staff_id: parseInt(addFormData.staff_id),
         date: addFormData.date,
         checkin_time: toDbTime(addFormData.checkin_time),
-        checkout_time: toDbTime(addFormData.checkout_time)
+        checkout_time: toDbTime(addFormData.checkout_time),
+        ...(needsShift ? { shift: Number(addFormData.shift) } : {})
       };
 
       await api.post('/attendance', createData);
@@ -691,6 +706,7 @@ const AttendanceHistoryPage: React.FC = () => {
               <tr className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
                 <th className="px-5 py-3">{sortHeader('name', 'Employee')}</th>
                 <th className="px-5 py-3">{sortHeader('department', 'Department')}</th>
+                <th className="px-5 py-3">Shift</th>
                 <th className="px-5 py-3">{sortHeader('date', 'Date')}</th>
                 <th className="px-5 py-3">{sortHeader('checkin', 'Check-in')}</th>
                 <th className="px-5 py-3">Check-out</th>
@@ -704,14 +720,14 @@ const AttendanceHistoryPage: React.FC = () => {
               {loading && paginated.length === 0 ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={9} className="px-5 py-4">
+                    <td colSpan={10} className="px-5 py-4">
                       <div className="h-8 rounded bg-gray-100 animate-pulse" />
                     </td>
                   </tr>
                 ))
               ) : paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-14 text-center text-gray-500">
+                  <td colSpan={10} className="px-6 py-14 text-center text-gray-500">
                     <FiCalendar className="w-10 h-10 mx-auto mb-3 text-gray-300" />
                     <div className="text-base font-medium text-gray-700">No attendance records found</div>
                     <div className="text-sm">Try a different date range or clear the filters</div>
@@ -728,6 +744,7 @@ const AttendanceHistoryPage: React.FC = () => {
                         <div className="text-sm font-medium text-gray-900">{record.name}</div>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap text-sm text-gray-700">{record.department || '-'}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-sm text-gray-700">{shiftLabel(record.shift)}</td>
                       <td className="px-5 py-3 whitespace-nowrap">
                         <div className="text-sm text-gray-900">{record.date ? new Date(record.date).toLocaleDateString() : '-'}</div>
                       </td>
@@ -1075,112 +1092,220 @@ const AttendanceHistoryPage: React.FC = () => {
       )}
 
       {/* Add Record Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-screen overflow-y-auto">
-            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="text-xl font-semibold text-gray-900">Add Attendance Record</h3>
-              <button
-                onClick={closeAddModal}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <FiX className="w-6 h-6" />
-              </button>
-            </div>
-            <form onSubmit={handleAddSubmit} className="px-6 py-6 space-y-4">
-              {/* Staff Selection */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Employee *</label>
-                <select
-                  value={addFormData.staff_id}
-                  onChange={(e) => setAddFormData({ ...addFormData, staff_id: e.target.value })}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 text-sm"
-                  required
-                >
-                  <option value="">Select Employee</option>
-                  {staffList.map((staff) => (
-                    <option key={staff.id} value={staff.id}>
-                      {staff.name} ({staff.role}) - {staff.department}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Date */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
-                <input
-                  type="date"
-                  value={addFormData.date}
-                  onChange={(e) => setAddFormData({ ...addFormData, date: e.target.value })}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 text-sm"
-                  required
-                />
-              </div>
-
-              {/* Check-in Time */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Check-in Time</label>
-                <input
-                  type="datetime-local"
-                  value={addFormData.checkin_time}
-                  onChange={(e) => setAddFormData({ ...addFormData, checkin_time: e.target.value })}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 text-sm"
-                />
-                <p className="mt-1 text-xs text-gray-500">Leave empty if employee was absent</p>
-              </div>
-
-              {/* Check-out Time: hidden when adding a record; post the check-out later from the table */}
-
-              {/* Time Spent Preview (only meaningful once a check-out time exists) */}
-              {addFormData.checkin_time && addFormData.checkout_time && (
-                <div className="bg-red-50 rounded-lg p-3">
-                  <div className="text-sm font-medium text-red-900">Time Spent Preview:</div>
-                  <div className="text-sm text-red-700">
-                    {(() => {
-                      const checkin = new Date(addFormData.checkin_time);
-                      const checkout = addFormData.checkout_time ? new Date(addFormData.checkout_time) : new Date();
-                      const diffMs = checkout.getTime() - checkin.getTime();
-                      const hours = Math.floor(diffMs / (1000 * 60 * 60));
-                      const minutes = Math.floor((diffMs / (1000 * 60)) % 60);
-                      return `${hours}h ${minutes}m`;
-                    })()}
-                  </div>
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex justify-end space-x-3 pt-4">
+      {showAddModal && (() => {
+        const selectedStaff = staffList.find(st => String(st.id) === addFormData.staff_id);
+        const checkinTime = addFormData.checkin_time ? addFormData.checkin_time.slice(11, 16) : '';
+        const initials = (n: string) => n.split(' ').map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+        const setDate = (d: string) =>
+          setAddFormData({
+            ...addFormData,
+            date: d,
+            checkin_time: addFormData.checkin_time && d ? `${d}T${checkinTime}` : addFormData.checkin_time,
+          });
+        const setTime = (t: string) =>
+          setAddFormData({ ...addFormData, checkin_time: t && addFormData.date ? `${addFormData.date}T${t}` : '' });
+        const nowHM = () => new Date().toTimeString().slice(0, 5);
+        const yesterday = isoDay(new Date(Date.now() - 86400000));
+        const fieldCls =
+          'block w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 transition';
+        const chipCls = (active: boolean) =>
+          `px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+            active ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+          }`;
+        return (
+          <div
+            className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+            onClick={() => !addLoading && closeAddModal()}
+          >
+            <div
+              className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[92vh] flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="px-5 py-3 border-b border-gray-200 flex items-center justify-between">
+                <h3 className="text-base font-semibold text-gray-900">Add Attendance Record</h3>
                 <button
                   type="button"
                   onClick={closeAddModal}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200"
                   disabled={addLoading}
+                  className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                  aria-label="Close"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={addLoading || !addFormData.staff_id || !addFormData.date}
-                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
-                >
-                  {addLoading ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Creating...
-                    </>
-                  ) : (
-                    <>
-                      <FiPlus className="w-4 h-4 mr-2" />
-                      Create Record
-                    </>
-                  )}
+                  <FiX className="w-5 h-5" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleAddSubmit} className="flex flex-col min-h-0">
+                <div className="px-6 py-5 space-y-5 overflow-y-auto">
+                  {/* Employee */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Employee *</label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={staffOpen || !selectedStaff ? staffSearch : selectedStaff.name}
+                        placeholder="Search employee..."
+                        autoFocus
+                        autoComplete="off"
+                        onFocus={() => {
+                          setStaffSearch('');
+                          setStaffOpen(true);
+                        }}
+                        onChange={e => {
+                          setStaffSearch(e.target.value);
+                          setStaffOpen(true);
+                          if (addFormData.staff_id) setAddFormData({ ...addFormData, staff_id: '' });
+                        }}
+                        onBlur={() => setTimeout(() => setStaffOpen(false), 120)}
+                        className={fieldCls}
+                      />
+                      {staffOpen && (
+                        <ul className="absolute z-10 mt-1 w-full max-h-52 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1">
+                          {staffList
+                            .filter(st => st.name.toLowerCase().includes(staffSearch.trim().toLowerCase()))
+                            .map(st => (
+                              <li
+                                key={st.id}
+                                onMouseDown={e => {
+                                  e.preventDefault();
+                                  setAddFormData({ ...addFormData, staff_id: String(st.id), shift: '' });
+                                  setStaffSearch('');
+                                  setStaffOpen(false);
+                                }}
+                                className={`px-3 py-2 text-sm cursor-pointer hover:bg-red-50 ${
+                                  String(st.id) === addFormData.staff_id ? 'bg-red-50 font-semibold' : ''
+                                }`}
+                              >
+                                {st.name}
+                                <span className="text-xs text-gray-500"> {[st.role, st.department].filter(Boolean).join(' · ')}</span>
+                              </li>
+                            ))}
+                          {staffList.filter(st => st.name.toLowerCase().includes(staffSearch.trim().toLowerCase())).length === 0 && (
+                            <li className="px-3 py-2 text-sm text-gray-400">No employees found</li>
+                          )}
+                        </ul>
+                      )}
+                    </div>
+                    {selectedStaff && (
+                      <div className="mt-2 flex items-center gap-3 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
+                        {selectedStaff.photo_url ? (
+                          <img src={selectedStaff.photo_url} alt="" className="h-9 w-9 rounded-full object-cover" />
+                        ) : (
+                          <div className="h-9 w-9 rounded-full bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center">
+                            {initials(selectedStaff.name)}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-gray-900 truncate">{selectedStaff.name}</p>
+                          <p className="text-xs text-gray-500 truncate">
+                            {[selectedStaff.role, selectedStaff.department].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Shift (production staff only) */}
+                  {isProduction(selectedStaff) && (
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Shift *</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          ['1', 'Shift 1', 'Morning'],
+                          ['2', 'Shift 2', 'Night'],
+                        ].map(([value, label, sub]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setAddFormData({ ...addFormData, shift: value })}
+                            className={`px-3 py-2 rounded-lg border text-left transition-colors ${
+                              addFormData.shift === value
+                                ? 'border-red-600 bg-red-50 text-red-700'
+                                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            <span className="block text-sm font-semibold">{label}</span>
+                            <span className="block text-xs opacity-75">{sub}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Date */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Date *</label>
+                    <input
+                      type="date"
+                      value={addFormData.date}
+                      max={todayStr}
+                      onChange={e => setDate(e.target.value)}
+                      className={fieldCls}
+                      required
+                    />
+                    <div className="mt-2 flex gap-1.5">
+                      <button type="button" className={chipCls(addFormData.date === todayStr)} onClick={() => setDate(todayStr)}>Today</button>
+                      <button type="button" className={chipCls(addFormData.date === yesterday)} onClick={() => setDate(yesterday)}>Yesterday</button>
+                    </div>
+                  </div>
+
+                  {/* Check-in time */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Check-in time *</label>
+                    <input
+                      type="time"
+                      value={checkinTime}
+                      onChange={e => setTime(e.target.value)}
+                      disabled={!addFormData.date}
+                      className={fieldCls}
+                    />
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <button type="button" className={chipCls(false)} onClick={() => setTime(nowHM())} disabled={!addFormData.date}>Now</button>
+                      <button type="button" className={chipCls(checkinTime === '08:00')} onClick={() => setTime('08:00')} disabled={!addFormData.date}>08:00</button>
+                      <button type="button" className={chipCls(checkinTime === '09:00')} onClick={() => setTime('09:00')} disabled={!addFormData.date}>09:00</button>
+                      {checkinTime && (
+                        <button type="button" className="text-xs text-gray-500 hover:text-gray-700 underline ml-1" onClick={() => setTime('')}>
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-2 text-xs text-gray-500">
+                      Check-out can be posted later from the table.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-gray-50 border-t border-gray-200 px-6 py-3 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={closeAddModal}
+                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    disabled={addLoading}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={addLoading || !addFormData.staff_id || !addFormData.date || !addFormData.checkin_time || (isProduction(selectedStaff) && !addFormData.shift)}
+                    className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center"
+                  >
+                    {addLoading ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        <FiPlus className="w-4 h-4 mr-2" />
+                        Add check-in
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

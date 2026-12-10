@@ -385,6 +385,7 @@ const SalesOrderDetailsPage: React.FC = () => {
                 <h2 className="invoice-title">DELIVERY NOTE</h2>
                 <div className="invoice-meta">
                   <p><strong>Invoice No:</strong> {salesOrder?.so_number || 'N/A'}</p>
+                  <p><strong>LPO No:</strong> {salesOrder?.lpo_number || 'N/A'}</p>
                   <p><strong>Date:</strong> {formatDate(salesOrder?.order_date || '')}</p>
                 </div>
               </div>
