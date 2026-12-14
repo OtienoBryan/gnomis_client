@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 
 interface ActivityRow {
@@ -24,20 +24,22 @@ interface ActivityRow {
 
 const ActivityPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const today = new Date().toISOString().slice(0, 10);
 
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
-  const [status, setStatus] = useState(''); // All statuses by default
+  const [startDate, setStartDate] = useState(() => searchParams.get('startDate') || today);
+  const [endDate, setEndDate] = useState(() => searchParams.get('endDate') || today);
+  const [status, setStatus] = useState('');
   const [region, setRegion] = useState('');
   const [routeFilter, setRouteFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const initSearch = searchParams.get('search') || '';
+  const [searchInput, setSearchInput] = useState(initSearch);
+  const [search, setSearch] = useState(initSearch);
 
   const fetchData = async () => {
     setLoading(true);

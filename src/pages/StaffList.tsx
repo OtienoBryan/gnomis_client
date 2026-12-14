@@ -78,7 +78,7 @@ const StaffList: React.FC = () => {
   // Enhanced state for redesigned interface
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRole, setSelectedRole] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState('all');
+  const [selectedStatus, setSelectedStatus] = useState('active');
   const [selectedEmploymentType, setSelectedEmploymentType] = useState('');
   const [selectedGender, setSelectedGender] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');

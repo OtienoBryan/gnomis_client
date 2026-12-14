@@ -9,7 +9,7 @@ export interface SalesRep {
   region?: string;
   route_name_update?: string;
   photoUrl?: string;
-  role?: string; // 'sales rep' or 'team leader'
+  role?: string; // 'sales rep' or 'driver'
   expected_weekly_coverage?: number;
   basic_salary?: number;
   created_at?: string;
@@ -71,7 +71,7 @@ export interface CreateSalesRepData {
   region?: string;
   route_name_update?: string;
   photoUrl?: string;
-  role?: string; // 'sales rep' or 'team leader'
+  role?: string; // 'sales rep' or 'driver'
   expected_weekly_coverage?: number;
   basic_salary?: number;
   profile?: SalesRepProfile;

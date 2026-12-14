@@ -54,6 +54,7 @@ const AttendanceHistoryPage: React.FC = () => {
   const [showFilters, setShowFilters] = useState(() => !!searchParams.get('staff_id'));
   const [showAbsent, setShowAbsent] = useState(false);
   const [checkoutRecord, setCheckoutRecord] = useState<AttendanceRecord | null>(null);
+  const [checkoutDate, setCheckoutDate] = useState('');
   const [checkoutTime, setCheckoutTime] = useState('');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -263,32 +264,28 @@ const AttendanceHistoryPage: React.FC = () => {
   // Post check-out for a record that has a check-in but no check-out
   const openCheckoutModal = (record: AttendanceRecord) => {
     setCheckoutRecord(record);
+    setCheckoutDate(String(record.date).slice(0, 10));
     setCheckoutTime('');
     setCheckoutError(null);
   };
 
   const closeCheckoutModal = () => {
     setCheckoutRecord(null);
+    setCheckoutDate('');
     setCheckoutTime('');
     setCheckoutError(null);
   };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!checkoutRecord || !checkoutTime) return;
-    const day = String(checkoutRecord.date).slice(0, 10);
-    const out = new Date(`${day}T${checkoutTime}`);
-    if (checkoutRecord.checkin_time && out <= new Date(checkoutRecord.checkin_time)) {
-      setCheckoutError('Check-out time must be after the check-in time');
-      return;
-    }
+    if (!checkoutRecord || !checkoutDate || !checkoutTime) return;
     setCheckoutLoading(true);
     setCheckoutError(null);
     try {
       await api.put(`/attendance/${checkoutRecord.id}`, {
-        date: day,
+        date: String(checkoutRecord.date).slice(0, 10),
         checkin_time: checkoutRecord.checkin_time,
-        checkout_time: `${day} ${checkoutTime}:00`,
+        checkout_time: `${checkoutDate} ${checkoutTime}:00`,
         checkout_only: true
       });
       closeCheckoutModal();
@@ -928,22 +925,34 @@ const AttendanceHistoryPage: React.FC = () => {
                 <div>
                   <div className="text-sm font-medium text-gray-900">{checkoutRecord.name}</div>
                   <div className="text-xs text-gray-500">
-                    {new Date(checkoutRecord.date).toLocaleDateString()} • Checked in at {fmtTime(checkoutRecord.checkin_time)}
+                    Checked in at {fmtTime(checkoutRecord.checkin_time)} on {new Date(checkoutRecord.date).toLocaleDateString()}
                   </div>
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Check-out Time *</label>
-                <input
-                  type="time"
-                  value={checkoutTime}
-                  onChange={(e) => setCheckoutTime(e.target.value)}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-red-500 focus:border-red-500 text-sm"
-                  required
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Check-out Date *</label>
+                  <input
+                    type="date"
+                    value={checkoutDate}
+                    onChange={(e) => setCheckoutDate(e.target.value)}
+                    className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-red-500 focus:border-red-500 text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Check-out Time *</label>
+                  <input
+                    type="time"
+                    value={checkoutTime}
+                    onChange={(e) => setCheckoutTime(e.target.value)}
+                    className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-red-500 focus:border-red-500 text-sm"
+                    required
+                  />
+                </div>
               </div>
-              {checkoutTime && checkoutRecord.checkin_time && (() => {
-                const out = new Date(`${String(checkoutRecord.date).slice(0, 10)}T${checkoutTime}`);
+              {checkoutDate && checkoutTime && checkoutRecord.checkin_time && (() => {
+                const out = new Date(`${checkoutDate}T${checkoutTime}`);
                 const spent = Math.floor((out.getTime() - new Date(checkoutRecord.checkin_time).getTime()) / 60000);
                 if (spent <= 0) return null;
                 return (
@@ -959,7 +968,7 @@ const AttendanceHistoryPage: React.FC = () => {
               <button type="button" onClick={closeCheckoutModal} disabled={checkoutLoading} className="px-4 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
                 Cancel
               </button>
-              <button type="submit" disabled={checkoutLoading || !checkoutTime} className="px-4 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50">
+              <button type="submit" disabled={checkoutLoading || !checkoutDate || !checkoutTime} className="px-4 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50">
                 {checkoutLoading ? 'Saving...' : 'Post Check-out'}
               </button>
             </div>

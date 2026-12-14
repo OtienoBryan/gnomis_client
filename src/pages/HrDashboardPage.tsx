@@ -234,13 +234,13 @@ const HrDashboardPage: React.FC = () => {
     { to: '/employee-working-days', label: 'Working Days', icon: <CalendarIcon className="h-4 w-4" />, tone: 'amber' },
     { to: '/public-holidays', label: 'Public Holidays', icon: <CalendarIcon className="h-4 w-4" />, tone: 'orange' },
     { to: '/sales-reps', label: 'Sales Reps', icon: <BuildingIcon className="h-4 w-4" />, tone: 'cyan' },
-    { to: '/staff-location', label: 'Sales Reps Location', icon: <MapPinIcon className="h-4 w-4" />, tone: 'teal' }
+    { to: '/staff-location', label: 'Sales Reps Location', icon: <MapPinIcon className="h-4 w-4" />, tone: 'teal' },
+    { to: `/overall-attendance/reps/${new Date().toISOString().slice(0, 10)}`, label: 'Sales Rep Attendance', icon: <UserCheckIcon className="h-4 w-4" />, tone: 'green' },
   ];
 
   // Same payroll cards as the sales dashboard
   const payrollItems: { to: string; label: string; icon: React.ReactNode; accent: string }[] = [
     { to: '/payroll-management', label: 'Staff Payroll', icon: <UsersIcon className="h-4 w-4" />, accent: 'bg-red-50 text-red-600' },
-    { to: '/payroll-staff', label: 'Staff Payroll Setup', icon: <UsersIcon className="h-4 w-4" />, accent: 'bg-sky-50 text-sky-600' },
     { to: '/payroll-statutory', label: 'Statutory Deductions', icon: <SlidersIcon className="h-4 w-4" />, accent: 'bg-violet-50 text-violet-600' },
     { to: '/payroll-accounts', label: 'Payroll Account Links', icon: <FileTextIcon className="h-4 w-4" />, accent: 'bg-amber-50 text-amber-600' },
     { to: '/sales-rep-payroll', label: 'Sales Rep Payroll', icon: <WalletIcon className="h-4 w-4" />, accent: 'bg-teal-50 text-teal-600' },
