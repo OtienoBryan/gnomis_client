@@ -247,23 +247,6 @@ const FinancialReportsIndexPage: React.FC = () => {
           ],
           lastUpdated: '2026-09-11'
         },
-            {
-          id: 'collection-report',
-          title: 'Collection Report',
-          description: 'Comprehensive report of all confirmed payments received, with filtering and analysis capabilities.',
-          icon: <DollarSign className="w-5 h-5" />,
-          color: 'bg-green-500',
-          route: '/dashboard/reports/collection-report',
-          features: [
-            'All confirmed payments',
-            'Date range filtering',
-            'Payment method breakdown',
-            'Client-wise collections',
-            'CSV export',
-            'Summary statistics'
-          ],
-          lastUpdated: '2024-01-15'
-        },
         // {
         //   id: 'unconfirmed-payments',
         //   title: 'Unconfirmed Payments',

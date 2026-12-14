@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Filter, Download } from 'lucide-react';
+import { Search, Filter, Download, LineChart } from 'lucide-react';
 
 interface ProductSaleData {
   id: number;
@@ -167,8 +167,7 @@ const ProductsSaleReportPage: React.FC = () => {
         'Category', 
         'Total Quantity Sold', 
         'Total Amount', 
-        'Total Orders', 
-        'Average Price'
+        'Total Orders'
       ];
       
       const csvData = filteredProducts.map(product => [
@@ -177,8 +176,7 @@ const ProductsSaleReportPage: React.FC = () => {
         product.category_name,
         product.total_quantity,
         product.total_amount.toFixed(2),
-        product.total_orders,
-        product.average_price.toFixed(2)
+        product.total_orders
       ]);
 
       const csvContent = [headers, ...csvData]
@@ -278,6 +276,13 @@ const ProductsSaleReportPage: React.FC = () => {
               </p>
             </div>
             <button
+              onClick={() => navigate('/products-sale-report/graph')}
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-gray-300 text-gray-700 text-xs font-medium rounded-md hover:bg-gray-50"
+            >
+              <LineChart className="h-3 w-3" />
+              View Graph
+            </button>
+            <button
               onClick={exportToCSV}
               disabled={exporting || filteredProducts.length === 0}
               className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-orange-600 text-white text-xs font-medium rounded-md hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -369,7 +374,6 @@ const ProductsSaleReportPage: React.FC = () => {
                     <th className="px-3 py-2 text-left text-[9px] font-semibold text-gray-500 uppercase tracking-wider">Category</th>
                     <th className="px-3 py-2 text-right text-[9px] font-semibold text-gray-500 uppercase tracking-wider">Qty Sold</th>
                     <th className="px-3 py-2 text-right text-[9px] font-semibold text-gray-500 uppercase tracking-wider">Orders</th>
-                    <th className="px-3 py-2 text-right text-[9px] font-semibold text-gray-500 uppercase tracking-wider">Avg Price</th>
                     <th className="px-3 py-2 text-right text-[9px] font-semibold text-gray-500 uppercase tracking-wider">Total Amount</th>
                   </tr>
                 </thead>
@@ -382,7 +386,6 @@ const ProductsSaleReportPage: React.FC = () => {
                     >
                       <td className="px-3 py-2">
                         <div className="text-xs font-medium text-gray-900">{product.product_name}</div>
-                        <div className="text-[10px] text-gray-500">{product.product_code}</div>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-medium bg-gray-100 text-gray-700">
@@ -395,9 +398,6 @@ const ProductsSaleReportPage: React.FC = () => {
                       <td className="px-3 py-2 whitespace-nowrap text-right text-xs text-gray-700">
                         {formatNumber(product.total_orders)}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-right text-xs text-gray-700">
-                        {formatCurrency(product.average_price)}
-                      </td>
                       <td className="px-3 py-2 whitespace-nowrap text-right text-xs font-bold text-gray-900">
                         {formatCurrency(product.total_amount)}
                       </td>
@@ -409,7 +409,6 @@ const ProductsSaleReportPage: React.FC = () => {
                     <td colSpan={2} className="px-3 py-2 text-[10px] font-semibold text-gray-700">Total</td>
                     <td className="px-3 py-2 text-right text-xs font-bold text-gray-900">{formatNumber(totalQuantity)}</td>
                     <td className="px-3 py-2 text-right text-xs font-bold text-gray-900">{formatNumber(totalOrders)}</td>
-                    <td className="px-3 py-2"></td>
                     <td className="px-3 py-2 text-right text-xs font-bold text-orange-600">{formatCurrency(totalRevenue)}</td>
                   </tr>
                 </tfoot>

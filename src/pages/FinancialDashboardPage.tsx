@@ -19,7 +19,9 @@ import {
   MessageSquareIcon,
   ReceiptIcon,
   CarIcon,
-  MapPinIcon
+  MapPinIcon,
+  WalletIcon,
+  SlidersIcon
 } from 'lucide-react';
 import { dashboardService } from '../services/financialService';
 import { API_CONFIG } from '../config/api';
@@ -45,29 +47,45 @@ interface StatCardProps {
   accent: Accent;
   onClick?: () => void;
   trend?: 'up' | 'down';
+  sub?: string;
+  bar?: number; // 0-100, share shown as a progress bar
 }
 
-const StatCard: React.FC<StatCardProps> = ({ title, value, icon, accent, onClick, trend }) => {
+const BAR_COLORS: Record<Accent, string> = {
+  red: 'bg-red-500', purple: 'bg-purple-500', yellow: 'bg-amber-500', green: 'bg-emerald-500',
+  cyan: 'bg-cyan-500', pink: 'bg-pink-500', gray: 'bg-gray-500', blue: 'bg-blue-500'
+};
+
+const StatCard: React.FC<StatCardProps> = ({ title, value, icon, accent, onClick, trend, sub, bar }) => {
   const c = ACCENT_CLASSES[accent];
   return (
     <div
-      className={`${c.cardBg} border border-gray-300 rounded-xl p-3 cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-0.5`}
+      className="group relative bg-white border border-gray-200 rounded-xl p-3 overflow-hidden cursor-pointer shadow-sm transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
     >
-      <div className="flex items-start justify-between mb-2">
-        <div className={`bg-white ${c.iconText} p-1.5 rounded-lg shadow-sm`}>
+      <div className={`absolute left-0 top-0 h-full w-1 ${BAR_COLORS[accent]}`} />
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">{title}</p>
+        <div className={`${c.iconBg} ${c.iconText} h-7 w-7 flex items-center justify-center rounded-lg`}>
           {icon}
         </div>
+      </div>
+      <p className="mt-1.5 text-base font-bold text-gray-900 truncate">{value}</p>
+      <div className="mt-0.5 flex items-center gap-1.5 min-h-[16px]">
         {trend && (
           trend === 'up'
-            ? <TrendingUpIcon className="h-4 w-4 text-emerald-500" />
-            : <TrendingDownIcon className="h-4 w-4 text-red-500" />
+            ? <TrendingUpIcon className="h-3.5 w-3.5 text-emerald-500" />
+            : <TrendingDownIcon className="h-3.5 w-3.5 text-red-500" />
         )}
+        {sub && <span className="text-[11px] text-gray-500">{sub}</span>}
       </div>
-      <p className="text-[11px] font-medium text-gray-500 mb-0.5">{title}</p>
-      <p className="text-base font-bold text-gray-900 truncate">{value}</p>
+      {bar !== undefined && (
+        <div className="mt-2 h-1.5 rounded-full bg-gray-100">
+          <div className={`h-1.5 rounded-full ${BAR_COLORS[accent]}`} style={{ width: `${Math.max(0, Math.min(100, bar))}%` }} />
+        </div>
+      )}
     </div>
   );
 };
@@ -100,23 +118,38 @@ const NavTile: React.FC<NavItem> = ({ to, label, icon, accent, badge }) => {
   );
 };
 
+const CACHE_TTL = 2 * 60 * 1000; // 2 minutes
+
+function readCache<T>(key: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const { value, ts } = JSON.parse(raw);
+    if (Date.now() - ts > CACHE_TTL) { sessionStorage.removeItem(key); return null; }
+    return value as T;
+  } catch { return null; }
+}
+
+function writeCache(key: string, value: unknown) {
+  try { sessionStorage.setItem(key, JSON.stringify({ value, ts: Date.now() })); } catch {}
+}
+
 const FinancialDashboardPage = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [newOrdersCount, setNewOrdersCount] = useState<number>(0);
-  const [newCreditNotesCount, setNewCreditNotesCount] = useState<number>(0);
-  const [pendingPaymentsCount, setPendingPaymentsCount] = useState<number>(0);
-  const [hasNewChat, setHasNewChat] = useState<boolean>(false);
-  const [loading, setLoading] = useState(false);
+  const [newOrdersCount, setNewOrdersCount] = useState<number>(readCache<number>('dash_orders') ?? 0);
+  const [newCreditNotesCount, setNewCreditNotesCount] = useState<number>(readCache<number>('dash_credit_notes') ?? 0);
+  const [pendingPaymentsCount, setPendingPaymentsCount] = useState<number>(readCache<number>('dash_pending') ?? 0);
+  const [hasNewChat, setHasNewChat] = useState<boolean>(readCache<boolean>('dash_chat') ?? false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!localStorage.getItem('token')) {
-      navigate('/login', { replace: true });
-      return;
-    }
-    setLoading(true);
-    setError(null);
+    const token = localStorage.getItem('token');
+    if (!token) { navigate('/login', { replace: true }); return; }
+
+    const headers = { Authorization: `Bearer ${token}` };
+
+    // ── stats (not cached — financial data should be fresh) ──
     dashboardService.getStats()
       .then(res => {
         if (res.success && res.data) {
@@ -127,66 +160,50 @@ const FinancialDashboardPage = () => {
           setError(res.error || 'Failed to load dashboard stats');
         }
       })
-      .catch(() => setError('Failed to load dashboard stats'))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => setError('Failed to load dashboard stats'));
 
-  useEffect(() => {
-    // Fetch count of new (my_status = 0) orders for badge on Customer Orders card
-    const fetchNewOrders = async () => {
-      try {
-        const url = API_CONFIG.getUrl('/financial/sales-orders-all');
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-        const data = await res.json();
-        if (res.ok && data && data.success && Array.isArray(data.data)) {
-          const count = data.data.filter((o: any) => String(o.my_status || '0') === '0').length;
+    // ── badges — fire all in parallel, skip if cached ──
+    const needOrders  = readCache<number>('dash_orders')       === null;
+    const needNotes   = readCache<number>('dash_credit_notes') === null;
+    const needPending = readCache<number>('dash_pending')      === null;
+    const needChat    = readCache<boolean>('dash_chat')        === null;
+
+    if (needOrders) fetch(API_CONFIG.getUrl('/financial/sales-orders-all'), { headers })
+      .then(r => r.json()).then(d => {
+        if (d?.success && Array.isArray(d.data)) {
+          const count = d.data.filter((o: any) => String(o.my_status || '0') === '0').length;
           setNewOrdersCount(count);
+          writeCache('dash_orders', count);
         }
-      } catch {}
-    };
-    
-    // Fetch count of new (my_status = 0) credit notes for badge on Credit Notes card
-    const fetchNewCreditNotes = async () => {
-      try {
-        const url = API_CONFIG.getUrl('/financial/credit-notes');
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-        const data = await res.json();
-        if (res.ok && data && data.success && Array.isArray(data.data)) {
-          // Count credit notes with my_status = 0 (new/unprocessed)
-          const count = data.data.filter((cn: any) => String(cn.my_status || '0') === '0').length;
-          setNewCreditNotesCount(count);
-        }
-      } catch {}
-    };
-    
-    const fetchChatLatest = async () => {
-      try {
-        const url = API_CONFIG.getUrl('/chat/latest');
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-        const data = await res.json();
-        if (res.ok && data && data.success) {
-          const lastMessage = data.last_message_at ? new Date(data.last_message_at).getTime() : 0;
-          const lastVisited = Number(localStorage.getItem('chat_last_visited_ts') || 0);
-          setHasNewChat(lastMessage > lastVisited);
-        }
-      } catch {}
-    };
-    // Fetch count of pending expense payments for badge on Pending Payments card
-    const fetchPendingPayments = async () => {
-      try {
-        const url = API_CONFIG.getUrl('/financial/expense-payments/pending');
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-        const data = await res.json();
-        if (res.ok && data && data.success && Array.isArray(data.data)) {
-          setPendingPaymentsCount(data.data.length);
-        }
-      } catch {}
-    };
+      }).catch(() => {});
 
-    fetchNewOrders();
-    fetchNewCreditNotes();
-    fetchPendingPayments();
-    fetchChatLatest();
+    if (needNotes) fetch(API_CONFIG.getUrl('/financial/credit-notes'), { headers })
+      .then(r => r.json()).then(d => {
+        if (d?.success && Array.isArray(d.data)) {
+          const count = d.data.filter((cn: any) => String(cn.my_status || '0') === '0').length;
+          setNewCreditNotesCount(count);
+          writeCache('dash_credit_notes', count);
+        }
+      }).catch(() => {});
+
+    if (needPending) fetch(API_CONFIG.getUrl('/financial/expense-payments/pending'), { headers })
+      .then(r => r.json()).then(d => {
+        if (d?.success && Array.isArray(d.data)) {
+          setPendingPaymentsCount(d.data.length);
+          writeCache('dash_pending', d.data.length);
+        }
+      }).catch(() => {});
+
+    if (needChat) fetch(API_CONFIG.getUrl('/chat/latest'), { headers })
+      .then(r => r.json()).then(d => {
+        if (d?.success) {
+          const lastMsg = d.last_message_at ? new Date(d.last_message_at).getTime() : 0;
+          const lastVisited = Number(localStorage.getItem('chat_last_visited_ts') || 0);
+          const val = lastMsg > lastVisited;
+          setHasNewChat(val);
+          writeCache('dash_chat', val);
+        }
+      }).catch(() => {});
   }, []);
 
   const formatCurrency = (amount: number): string => {
@@ -196,6 +213,12 @@ const FinancialDashboardPage = () => {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(amount);
+  };
+
+  // Percentage of total sales, 0 when there are no sales yet
+  const share = (n?: number): number => {
+    const total = stats?.totalSales || 0;
+    return total > 0 && n !== undefined ? Math.round((n / total) * 1000) / 10 : 0;
   };
 
   const navSections: { title: string; items: NavItem[] }[] = [
@@ -230,7 +253,7 @@ const FinancialDashboardPage = () => {
         { to: '/purchase-orders', label: 'Purchase Orders', icon: <ShoppingCartIcon className="h-4 w-4" />, accent: 'red' },
         { to: '/store-inventory', label: 'Store Inventory', icon: <PackageIcon className="h-4 w-4" />, accent: 'purple' },
         { to: '/products', label: 'Products', icon: <BoxIcon className="h-4 w-4" />, accent: 'red' },
-        { to: '/raw-materials-inventory', label: 'Raw Materials', icon: <BoxIcon className="h-4 w-4" />, accent: 'yellow' },
+        { to: '/raw-materials-inventory', label: 'Raw Materials Inventory', icon: <BoxIcon className="h-4 w-4" />, accent: 'yellow' },
         // { to: '/assets', label: 'Assets', icon: <BoxIcon className="h-4 w-4" />, accent: 'red' }
       ]
     },
@@ -243,17 +266,27 @@ const FinancialDashboardPage = () => {
         { to: '/payables', label: 'Payables', icon: <DollarSignIcon className="h-4 w-4" />, accent: 'red' },
         { to: '/supplier-payments', label: 'Supplier Payments', icon: <ReceiptIcon className="h-4 w-4" />, accent: 'purple' },
         { to: '/receivables', label: 'Receivables', icon: <PiggyBankIcon className="h-4 w-4" />, accent: 'green' },
-        { to: '/pending-payments', label: 'Pending Payments', icon: <ClockIcon className="h-4 w-4" />, accent: 'yellow', badge: pendingPaymentsCount }
+        { to: '/pending-payments', label: 'Pending Payments', icon: <ClockIcon className="h-4 w-4" />, accent: 'yellow', badge: pendingPaymentsCount },
+        { to: '/payment-collections', label: 'Payment Collections', icon: <ReceiptIcon className="h-4 w-4" />, accent: 'green' },
+      ]
+    },
+    {
+      title: 'Payroll',
+      items: [
+        { to: '/payroll-management', label: 'Staff Payroll', icon: <UsersIcon className="h-4 w-4" />, accent: 'red' },
+        { to: '/payroll-staff', label: 'Payroll Setup', icon: <UsersIcon className="h-4 w-4" />, accent: 'cyan' },
+        { to: '/payroll-statutory', label: 'Statutory Deductions', icon: <SlidersIcon className="h-4 w-4" />, accent: 'purple' },
+        { to: '/payroll-accounts', label: 'Payroll Accounts', icon: <FileTextIcon className="h-4 w-4" />, accent: 'yellow' },
+        { to: '/sales-rep-payroll', label: 'Sales Rep Payroll', icon: <WalletIcon className="h-4 w-4" />, accent: 'green' },
       ]
     },
     {
       title: 'Accounting',
       items: [
-        { to: '/add-journal-entry', label: 'Journal Entry', icon: <FileTextIcon className="h-4 w-4" />, accent: 'yellow' },
         { to: '/add-expense', label: 'Add Expense', icon: <DollarSignIcon className="h-4 w-4" />, accent: 'red' },
         { to: '/expense-summary', label: 'Expenses', icon: <DollarSignIcon className="h-4 w-4" />, accent: 'red' },
-        { to: '/equity/entries', label: 'Equity Entries', icon: <CalculatorIcon className="h-4 w-4" />, accent: 'purple' },
-        { to: '/cash-equivalents', label: 'Cash & Equivalents', icon: <PiggyBankIcon className="h-4 w-4" />, accent: 'cyan' }
+        { to: '/cash-equivalents', label: 'Cash & Equivalents', icon: <PiggyBankIcon className="h-4 w-4" />, accent: 'cyan' },
+        { to: '/petty-cash/balances', label: 'Staff Petty Cash', icon: <WalletIcon className="h-4 w-4" />, accent: 'green' },
       ]
     },
     {
@@ -270,67 +303,10 @@ const FinancialDashboardPage = () => {
     }
   ];
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-2 border-red-600 border-t-transparent mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">Loading financial dashboard...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <AlertTriangleIcon className="h-10 w-10 text-red-500 mx-auto mb-3" />
-          <p className="text-sm text-red-600 font-semibold">{error}</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#f3f5fd]">
       <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-          <StatCard
-            title="Total Sales"
-            value={stats ? formatCurrency(stats.totalSales) : 'Ksh 0.00'}
-            icon={<DollarSignIcon className="h-5 w-5" />}
-            accent="red"
-            onClick={() => navigate('/reports')}
-          />
-
-          <StatCard
-            title="Cost of Goods"
-            value={stats ? formatCurrency(stats.totalCostOfGoods) : 'Ksh 0.00'}
-            icon={<ShoppingCartIcon className="h-5 w-5" />}
-            accent="purple"
-            onClick={() => navigate('/reports/profit-loss')}
-          />
-
-          <StatCard
-            title="Expenses"
-            value={stats ? formatCurrency(stats.totalExpenses) : 'Ksh 0.00'}
-            icon={<FileTextIcon className="h-5 w-5" />}
-            accent="yellow"
-            onClick={() => navigate('/expense-summary')}
-          />
-
-          <StatCard
-            title="Gross Profit"
-            value={stats ? formatCurrency(stats.grossProfit) : 'Ksh 0.00'}
-            icon={<BarChart3Icon className="h-5 w-5" />}
-            accent="green"
-            trend={stats ? (stats.grossProfit >= 0 ? 'up' : 'down') : undefined}
-            onClick={() => navigate('/reports/profit-loss')}
-          />
-        </div>
-
         {/* Grouped quick links */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5">
           {navSections.map((section, index) => (

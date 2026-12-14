@@ -191,13 +191,10 @@ const MyVisibilityPage: React.FC = () => {
   }, []);
 
   const exportToCSV = useCallback(() => {
-    const headers = ['Outlet', 'Company', 'Region', 'Outlet Type', 'Outlet Account', 'Photo Type', 'Sales Rep', 'Comment', 'Created At'];
+    const headers = ['Outlet', 'Company', 'Photo Type', 'Sales Rep', 'Comment', 'Created At'];
     const csvData = reports.map(report => [
       report.outletName || '',
       report.companyName || '',
-      report.regionName || '',
-      report.outletTypeName || '',
-      report.outletAccountName || '',
       report.photoType || '',
       report.salesRep || '',
       report.comment,
@@ -495,15 +492,6 @@ const MyVisibilityPage: React.FC = () => {
                       Outlet
                     </th>
                     <th className="px-3 py-2 text-left text-[10px] font-medium text-gray-500 uppercase tracking-wider">
-                      Region
-                    </th>
-                    <th className="px-3 py-2 text-left text-[10px] font-medium text-gray-500 uppercase tracking-wider">
-                      Outlet Type
-                    </th>
-                    <th className="px-3 py-2 text-left text-[10px] font-medium text-gray-500 uppercase tracking-wider">
-                      Outlet Account
-                    </th>
-                    <th className="px-3 py-2 text-left text-[10px] font-medium text-gray-500 uppercase tracking-wider">
                       Sales Rep
                     </th>
                     <th className="px-3 py-2 text-left text-[10px] font-medium text-gray-500 uppercase tracking-wider">
@@ -557,16 +545,6 @@ const MyVisibilityPage: React.FC = () => {
                           {report.outletName || 'Unknown Outlet'}
                         </div>
                          
-                      </td>
-
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <div className="text-[10px] text-gray-900">{report.regionName || '—'}</div>
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <div className="text-[10px] text-gray-900">{report.outletTypeName || '—'}</div>
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <div className="text-[10px] text-gray-900">{report.outletAccountName || '—'}</div>
                       </td>
 
                       {/* Sales Rep Column */}

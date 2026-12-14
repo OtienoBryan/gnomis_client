@@ -193,6 +193,7 @@ import OutletVisitDetailsPage from './pages/OutletVisitDetailsPage';
 import SalesRepMasterReportPage from './pages/SalesRepMasterReportPage';
 import SalesRepReportsPage from './pages/SalesRepReportsPage';
 import ProductsSaleReportPage from './pages/ProductsSaleReportPage';
+import ProductsSaleGraphPage from './pages/ProductsSaleGraphPage';
 import ProductSaleDetailPage from './pages/ProductSaleDetailPage';
 import MonthlySalesReportPage from './pages/MonthlySalesReportPage';
 import MonthlySalesReportDetailPage from './pages/MonthlySalesReportDetailPage';
@@ -1055,6 +1056,7 @@ const App = () => {
             <Route path="/sales-rep-master-report" element={<SalesRepMasterReportPage />} />
             <Route path="/sales-rep-reports/:salesRepId/:clientId" element={<SalesRepReportsPage />} />
             <Route path="/products-sale-report" element={<ProductsSaleReportPage />} />
+            <Route path="/products-sale-report/graph" element={<ProductsSaleGraphPage />} />
             <Route path="/products-sale-report/:id" element={<ProductSaleDetailPage />} />
             <Route path="/sales-reps" element={<SalesRepsPage />} />
             <Route path="/sales-reps/new" element={<SalesRepFormPage />} />

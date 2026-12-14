@@ -157,23 +157,6 @@ const VisitsIndexPage: React.FC = () => {
       ]
     },
     {
-      id: 'planogram-compliance-report',
-      title: 'Planogram Compliance Report',
-      description: 'Compare planogram compliance targets with actual quantities from ProductReport to track execution against targets.',
-      path: '/planogram-compliance-report',
-      icon: <Layout className="w-4 h-4" />,
-      iconBg: 'bg-green-50',
-      iconText: 'text-green-700',
-      features: [
-        'Target vs actual quantity comparison',
-        'Product-level compliance tracking',
-        'Outlet account filtering',
-        'Date range selection',
-        'Report count and last report date',
-        'CSV export support'
-      ]
-    },
-    {
       id: 'competitor-activity-report',
       title: 'Competitor Activity Report',
       description: 'View competitor activity and market intelligence from visit reports. Track competing products and mechanisms.',
