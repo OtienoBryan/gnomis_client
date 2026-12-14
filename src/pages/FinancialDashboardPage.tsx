@@ -297,6 +297,7 @@ const FinancialDashboardPage = () => {
         { to: '/master-sales', label: 'Master Sales Report', icon: <BarChart3Icon className="h-4 w-4" />, accent: 'red' },
         { to: '/reports/client-sales', label: 'Client Sales Report', icon: <UsersIcon className="h-4 w-4" />, accent: 'purple' },
         { to: '/products-sale-report', label: 'Products Sale Report', icon: <BoxIcon className="h-4 w-4" />, accent: 'red' },
+        { to: '/van-sales', label: 'Van Sales', icon: <BarChart3Icon className="h-4 w-4" />, accent: 'blue' },
         { to: '/instant-chat', label: 'Team Chat', icon: <MessageSquareIcon className="h-4 w-4" />, accent: 'blue', badge: hasNewChat ? 1 : 0 },
         { to: '/settings', label: 'Settings', icon: <SettingsIcon className="h-4 w-4" />, accent: 'gray' }
       ]
